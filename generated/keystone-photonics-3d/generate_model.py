@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Generate a printable Keystone Photonics-inspired STL model.
+"""Generate a printable Keystone Photonics-inspired STL statuette.
 
 The model is intentionally symbolic rather than a replica:
-- wafer-level silicon photonics test sample
-- lensed fiber probe / optical probe array
-- raised pixel text: KEYSTONE PHOTONICS / PART OF FORMFACTOR
+- monolithic futuristic keystone silhouette
+- raised photonic-core and waveguide details
+- raised front text: KEYSTONE PHOTONICS
 
 All geometry is generated with the Python standard library and written as a
 binary STL. Dimensions are in millimeters.
@@ -106,6 +106,26 @@ def add_box(mesh: Mesh, center: Vec3, size: Vec3) -> None:
     ]
     for i, j, k in faces:
         mesh.add_tri(vertices[i], vertices[j], vertices[k])
+
+
+def add_extruded_xz_polygon(
+    mesh: Mesh, polygon: list[tuple[float, float]], center_y: float, depth: float
+) -> None:
+    """Extrude an X/Z polygon along Y."""
+    front_y = center_y - depth / 2
+    back_y = center_y + depth / 2
+    front = [(x, front_y, z) for x, z in polygon]
+    back = [(x, back_y, z) for x, z in polygon]
+
+    # Fan triangulation is enough for this convex keystone outline.
+    for i in range(1, len(polygon) - 1):
+        mesh.add_tri(front[0], front[i], front[i + 1])
+        mesh.add_tri(back[0], back[i + 1], back[i])
+
+    for i in range(len(polygon)):
+        j = (i + 1) % len(polygon)
+        mesh.add_tri(front[i], back[i], back[j])
+        mesh.add_tri(front[i], back[j], front[j])
 
 
 def add_cylinder_between(
@@ -249,6 +269,39 @@ def add_pixel_text(
         cursor += 5 * scale + spacing
 
 
+def add_pixel_text_front(
+    mesh: Mesh,
+    text: str,
+    center_x: float,
+    bottom_z: float,
+    front_y: float,
+    scale: float,
+    depth: float,
+    spacing: float,
+) -> None:
+    total_width = text_width(text, scale, spacing)
+    cursor = center_x - total_width / 2
+    pixel = scale * 0.86
+    for ch in text:
+        if ch == " ":
+            cursor += 3 * scale + spacing
+            continue
+        pattern = FONT[ch]
+        for row_idx, row in enumerate(reversed(pattern)):
+            for col_idx, value in enumerate(row):
+                if value == "1":
+                    add_box(
+                        mesh,
+                        (
+                            cursor + col_idx * scale + scale / 2,
+                            front_y - depth / 2,
+                            bottom_z + row_idx * scale + scale / 2,
+                        ),
+                        (pixel, depth, pixel),
+                    )
+        cursor += 5 * scale + spacing
+
+
 def add_waveguide_polyline(mesh: Mesh, points: list[Vec3], radius: float) -> None:
     for start, end in zip(points, points[1:]):
         add_cylinder_between(mesh, start, end, radius, segments=18)
@@ -258,103 +311,79 @@ def add_waveguide_polyline(mesh: Mesh, points: list[Vec3], radius: float) -> Non
 
 def build_model() -> Mesh:
     mesh = Mesh()
-    base_top = 6.0
+    base_height = 8.0
+    base_front_y = -29.0
+    body_front_y = -11.0
 
-    # Sturdy display base for reliable printing.
-    add_box(mesh, (0, 0, base_top / 2), (150, 80, base_top))
-    add_box(mesh, (0, 37.5, base_top + 0.35), (140, 2.2, 0.7))
-    add_box(mesh, (0, -37.5, base_top + 0.35), (140, 2.2, 0.7))
-    add_box(mesh, (-72.5, 0, base_top + 0.35), (2.2, 70, 0.7))
-    add_box(mesh, (72.5, 0, base_top + 0.35), (2.2, 70, 0.7))
-
-    # Wafer and photonic integrated circuit die.
-    wafer_center = (-34.0, 8.0)
-    add_cylinder(mesh, (wafer_center[0], wafer_center[1], base_top + 1.25), 22.0, 2.5, segments=96)
-    add_cylinder(mesh, (wafer_center[0], wafer_center[1], base_top + 2.9), 18.0, 0.45, segments=96)
-    add_box(mesh, (wafer_center[0], wafer_center[1], base_top + 3.7), (28, 16, 1.1))
-
-    # Raised grating-coupler bars and waveguide traces on the die.
-    for offset in [-5.0, -2.5, 0.0, 2.5, 5.0]:
-        add_box(mesh, (wafer_center[0] + 11.8, wafer_center[1] + offset, base_top + 4.55), (2.4, 0.75, 0.75))
-
-    trace_z = base_top + 4.8
-    add_waveguide_polyline(
-        mesh,
-        [
-            (wafer_center[0] - 11, wafer_center[1] - 4, trace_z),
-            (wafer_center[0] - 5, wafer_center[1] - 4, trace_z),
-            (wafer_center[0] - 1, wafer_center[1], trace_z),
-            (wafer_center[0] + 8, wafer_center[1], trace_z),
-            (wafer_center[0] + 12, wafer_center[1] + 3, trace_z),
-        ],
-        0.55,
-    )
-    add_waveguide_polyline(
-        mesh,
-        [
-            (wafer_center[0] - 9, wafer_center[1] + 5, trace_z),
-            (wafer_center[0] - 1, wafer_center[1] + 5, trace_z),
-            (wafer_center[0] + 4, wafer_center[1] + 1.5, trace_z),
-            (wafer_center[0] + 12, wafer_center[1] - 1, trace_z),
-        ],
-        0.45,
-    )
-
-    # Probe carrier, lensed fibers, and posts. Posts keep the angled fibers printable.
-    add_box(mesh, (52, 2, base_top + 9), (13, 28, 18))
-    add_box(mesh, (52, 2, base_top + 18.7), (17, 32, 2.2))
-    for y in [-7.0, 0.0, 7.0]:
-        start = (47.0, y + 2.0, base_top + 18.5)
-        tip = (-12.5, y + 4.0, base_top + 7.7)
-        add_cylinder_between(mesh, start, tip, 1.15, segments=28)
-        add_sphere(mesh, tip, 2.2, lat=10, lon=20)
-        add_cylinder_between(mesh, (62.0, y + 2.0, base_top + 18.5), start, 1.4, segments=28)
-
-        # Two vertical posts under each fiber path.
-        for t in [0.36, 0.68]:
-            x = start[0] + (tip[0] - start[0]) * t
-            yy = start[1] + (tip[1] - start[1]) * t
-            z = start[2] + (tip[2] - start[2]) * t
-            add_cylinder_between(mesh, (x, yy, base_top), (x, yy, z - 0.8), 0.95, segments=18)
-
-    # Optical "light path" from lensed probe into the chip.
-    for y, z_offset in [(-3.0, 0.0), (3.0, 0.25)]:
-        add_waveguide_polyline(
-            mesh,
-            [
-                (-12.0, wafer_center[1] + y, base_top + 6.8 + z_offset),
-                (-18.0, wafer_center[1] + y * 0.8, base_top + 6.0 + z_offset),
-                (wafer_center[0] + 8.5, wafer_center[1] + y * 0.55, trace_z + 0.35),
-            ],
-            0.45,
-        )
-
-    # Raised logo-text on the front of the base.
-    add_pixel_text(
+    # One sturdy plinth with front-facing raised text.
+    add_box(mesh, (0, 0, base_height / 2), (120, 58, base_height))
+    add_box(mesh, (0, 0, base_height + 1.0), (92, 34, 2.0))
+    add_pixel_text_front(
         mesh,
         "KEYSTONE PHOTONICS",
         center_x=0,
-        bottom_y=-36.0,
-        base_z=base_top,
-        scale=0.85,
-        height=1.15,
-        spacing=0.55,
-    )
-    add_pixel_text(
-        mesh,
-        "PART OF FORMFACTOR",
-        center_x=0,
-        bottom_y=-28.0,
-        base_z=base_top,
-        scale=0.56,
-        height=0.9,
-        spacing=0.42,
+        bottom_z=1.0,
+        front_y=base_front_y,
+        scale=0.86,
+        depth=1.4,
+        spacing=0.45,
     )
 
-    # Small keystone-shaped stepped icon: a blocky "K" made with printable masses.
-    add_box(mesh, (-65, 25, base_top + 2.3), (7.5, 12, 4.6))
-    add_cylinder_between(mesh, (-62, 25, base_top + 4.2), (-51, 34, base_top + 4.2), 1.45, segments=18)
-    add_cylinder_between(mesh, (-62, 25, base_top + 3.2), (-51, 16, base_top + 3.2), 1.45, segments=18)
+    # A single monolithic keystone body: simple, futuristic, and easy to slice.
+    body = [
+        (-32, base_height),
+        (32, base_height),
+        (28, 36),
+        (19, 56),
+        (7, 75),
+        (-7, 75),
+        (-19, 56),
+        (-28, 36),
+    ]
+    add_extruded_xz_polygon(mesh, body, center_y=0, depth=24)
+    add_box(mesh, (0, 0, 8.8), (70, 28, 3.0))
+
+    # Raised photonic-core medallion and thick waveguide ribs on the front.
+    add_cylinder_between(mesh, (0, body_front_y - 0.2, 43), (0, body_front_y - 4.8, 43), 12.0, segments=72)
+    add_cylinder_between(mesh, (0, body_front_y - 4.9, 43), (0, body_front_y - 7.0, 43), 6.2, segments=64)
+    add_sphere(mesh, (0, body_front_y - 7.2, 43), 5.0, lat=10, lon=24)
+
+    for side in [-1, 1]:
+        add_waveguide_polyline(
+            mesh,
+            [
+                (0, body_front_y - 5.0, 43),
+                (side * 12, body_front_y - 5.0, 38),
+                (side * 19, body_front_y - 5.0, 29),
+                (side * 24, body_front_y - 5.0, 18),
+            ],
+            1.8,
+        )
+        add_waveguide_polyline(
+            mesh,
+            [
+                (0, body_front_y - 5.2, 43),
+                (side * 10, body_front_y - 5.2, 52),
+                (side * 15, body_front_y - 5.2, 63),
+            ],
+            1.55,
+        )
+
+    add_waveguide_polyline(
+        mesh,
+        [
+            (0, body_front_y - 5.5, 55),
+            (0, body_front_y - 5.5, 64),
+            (0, body_front_y - 5.5, 72),
+        ],
+        1.6,
+    )
+
+    # Blocky futuristic side ribs visually tie the decoration into the body.
+    for z in [18, 26, 34, 58, 66]:
+        width = 17 if z < 40 else 10
+        add_box(mesh, (-width, body_front_y - 4.0, z), (12, 3.2, 2.4))
+        add_box(mesh, (width, body_front_y - 4.0, z), (12, 3.2, 2.4))
 
     return mesh
 

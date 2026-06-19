@@ -12,13 +12,13 @@ strengthen silicon photonics / CPO wafer-test capabilities.
 
 ## Model concept
 
-`keystone_photonics_printable_symbol.stl` is a symbolic desktop object:
+`keystone_photonics_printable_symbol.stl` is a symbolic desktop statuette:
 
-- silicon photonics wafer and photonic die;
-- raised waveguides and grating-coupler details;
-- angled lensed fiber probe array with support posts;
-- raised pixel text: `KEYSTONE PHOTONICS` and `PART OF FORMFACTOR`;
-- sturdy 150 mm x 80 mm x 26.7 mm base/body envelope.
+- monolithic futuristic keystone-shaped body;
+- raised photonic-core medallion;
+- thick raised waveguide/circuit ribs;
+- raised front text: `KEYSTONE PHOTONICS`;
+- sturdy 120 mm x 59.4 mm x 75 mm body envelope.
 
 The lettering is block/pixel geometry rather than an official logo trace. This
 keeps the text robust at small scale and avoids making a fragile decorative
@@ -27,10 +27,9 @@ surface.
 ## Print notes
 
 - Units: millimeters.
-- Recommended technologies: SLS/MJF/resin. FDM should also work with supports
-  enabled for the angled fibers.
+- Recommended technologies: SLS/MJF/resin/FDM.
 - Recommended minimum nozzle/layer setup for FDM: 0.4 mm nozzle, 0.16-0.24 mm
-  layers, supports touching build plate.
+  layers, supports enabled for the front medallion if your slicer asks for them.
 - The model is built from overlapping closed solids; common slicers merge these
   shells during slicing.
 
